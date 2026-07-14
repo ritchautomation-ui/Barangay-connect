@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Barangay Connect</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+  body{font-family:'Inter',sans-serif;margin:0;}
+  @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes riseIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .spin{animation:spin 1s linear infinite}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react,stage-3">
+const { useState, useMemo, useEffect } = React;
+
+/* ============================================================ TOKENS */
+const C = {
+  blue900: "#0B3C7A", blue800: "#0F4C9C", blue600: "#1E6FD9", blue500: "#2E86DE",
+  sky: "#EAF3FF", paper: "#F7F9FC", ink: "#0F172A", slate: "#5B6B85",
+  amber: "#B45309", amberBg: "#FEF3C7", red: "#B91C1C", redBg: "#FEE2E2",
+  green: "#15803D", greenBg: "#DCFCE7", gold: "#C9A227",
+};
+function cx(...a){ return a.filter(Boolean).join(" "); }
+
+/* ============================================================ ICONS (lightweight inline SVG set) */
+function IconBase({ size=16, color, strokeWidth=2, className, children }){
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color||"currentColor"}
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {children}
+    </svg>
+  );
+}
+const Menu=(p)=><IconBase {...p}><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></IconBase>;
+const X=(p)=><IconBase {...p}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></IconBase>;
+const Bell=(p)=><IconBase {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></IconBase>;
+const Search=(p)=><IconBase {...p}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></IconBase>;
+const Home=(p)=><IconBase {...p}><path d="M3 9.5 12 3l9 6.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></IconBase>;
+const AlertTriangle=(p)=><IconBase {...p}><path d="M12 3 2 20h20L12 3z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="16.7" x2="12" y2="17.2"/></IconBase>;
+const FileText=(p)=><IconBase {...p}><path d="M6 2h9l5 5v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="8" y1="9" x2="10" y2="9"/></IconBase>;
+const ClipboardList=(p)=><IconBase {...p}><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="16" y2="15"/></IconBase>;
+const User=(p)=><IconBase {...p}><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></IconBase>;
+const Users=(p)=><IconBase {...p}><circle cx="8.5" cy="8.5" r="3.3"/><path d="M2 21c0-3.4 2.9-6 6.5-6s6.5 2.6 6.5 6"/><circle cx="17" cy="9.3" r="2.6"/><path d="M14.5 15.2c2.7.4 4.7 2.5 4.7 5.3"/></IconBase>;
+const LogOut=(p)=><IconBase {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></IconBase>;
+const CheckCircle2=(p)=><IconBase {...p}><circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/></IconBase>;
+const Clock=(p)=><IconBase {...p}><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></IconBase>;
+const XCircle=(p)=><IconBase {...p}><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></IconBase>;
+const MapPin=(p)=><IconBase {...p}><path d="M12 21s7-6.5 7-11.5A7 7 0 0 0 5 9.5C5 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></IconBase>;
+const Phone=(p)=><IconBase {...p}><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1.2 1.2 0 0 1 1.2-.3 9 9 0 0 0 2.8.45 1.2 1.2 0 0 1 1.2 1.2V20a1.2 1.2 0 0 1-1.2 1.2A16.8 16.8 0 0 1 3 5.2 1.2 1.2 0 0 1 4.2 4H7a1.2 1.2 0 0 1 1.2 1.2 9 9 0 0 0 .45 2.8 1.2 1.2 0 0 1-.3 1.2z"/></IconBase>;
+const Sun=(p)=><IconBase {...p}><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="6.6" y2="6.6"/><line x1="17.4" y1="17.4" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="6.6" y2="17.4"/><line x1="17.4" y1="6.6" x2="19.1" y2="4.9"/></IconBase>;
+const Moon=(p)=><IconBase {...p}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></IconBase>;
+const Plus=(p)=><IconBase {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></IconBase>;
+const Pencil=(p)=><IconBase {...p}><path d="m14 4 6 6-9.5 9.5H4v-6.5z"/><line x1="12" y1="6" x2="18" y2="12"/></IconBase>;
+const Trash2=(p)=><IconBase {...p}><polyline points="4 7 20 7"/><path d="M6 7V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3"/><path d="M6 7v13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></IconBase>;
+const ChevronRight=(p)=><IconBase {...p}><polyline points="9 6 15 12 9 18"/></IconBase>;
+const ChevronLeft=(p)=><IconBase {...p}><polyline points="15 6 9 12 15 18"/></IconBase>;
+const BarChart3=(p)=><IconBase {...p}><line x1="4" y1="20" x2="4" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="20" y1="20" x2="20" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></IconBase>;
+const ArrowRight=(p)=><IconBase {...p}><line x1="4" y1="12" x2="20" y2="12"/><polyline points="14 6 20 12 14 18"/></IconBase>;
+const MoveRight=ArrowRight;
+const Siren=(p)=><IconBase {...p}><path d="M12 3a7 7 0 0 0-7 7v6h14v-6a7 7 0 0 0-7-7z"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="5" y1="19" x2="19" y2="19"/></IconBase>;
+const Droplets=(p)=><IconBase {...p}><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></IconBase>;
+const Flame=(p)=><IconBase {...p}><path d="M12 2s5 5 5 10a5 5 0 0 1-10 0c0-1.5.5-2.5 1.5-4 .3 1 1 1.5 1.5 1 .7-.7-.3-2 0-4C10.5 4 12 2 12 2z"/></IconBase>;
+const Construction=(p)=><IconBase {...p}><path d="M12 3 5 21h14z"/><line x1="8.5" y1="15" x2="15.5" y2="15"/></IconBase>;
+const Megaphone=(p)=><IconBase {...p}><path d="M3 10v4a1 1 0 0 0 1 1h2l9 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 10a3 3 0 0 1 0 4"/></IconBase>;
+const Upload=(p)=><IconBase {...p}><path d="M12 3v12"/><polyline points="7 8 12 3 17 8"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></IconBase>;
+const ThumbsUp=(p)=><IconBase {...p}><path d="M7 22V11l5-8a2 2 0 0 1 2 2v5h5a2 2 0 0 1 2 2.2l-1.5 7A2 2 0 0 1 17.5 22H7z"/><path d="M7 11H3v11h4"/></IconBase>;
+const ThumbsDown=(p)=><span style={{display:"inline-flex",transform:"rotate(180deg)"}}><ThumbsUp {...p}/></span>;
+const PackageCheck=(p)=><IconBase {...p}><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><polyline points="3.3 8.5 12 13 20.7 8.5"/><line x1="12" y1="13" x2="12" y2="21.5"/><polyline points="9.3 11.3 11 13 14.7 9.3"/></IconBase>;
+const PackageOpen=(p)=><IconBase {...p}><path d="M21 8 12 3 3 8"/><path d="M3 8v8l9 5 9-5V8"/><polyline points="3.3 8.5 12 13 20.7 8.5"/><line x1="12" y1="13" x2="12" y2="21.5"/></IconBase>;
+const Loader2=(p)=><IconBase {...p}><circle cx="12" cy="12" r="9" strokeOpacity="0.25"/><path d="M21 12a9 9 0 0 0-9-9"/></IconBase>;
+const Sparkles=(p)=><IconBase {...p}><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></IconBase>;
+const IdCard=(p)=><IconBase {...p}><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2"/><line x1="14" y1="10" x2="18" y2="10"/><line x1="14" y1="14" x2="18" y2="14"/><line x1="6" y1="16.3" x2="12" y2="16.3"/></IconBase>;
+const BadgeCheck=(p)=><IconBase {...p}><path d="M12 2l2.2 1.3L17 3l.8 2.4L20 6.7l-.4 2.5L21 12l-1.4 2.3.4 2.5-2.6.8L17 20l-2.5-.4L12 21l-2.5-1.4L7 20l-.8-2.4-2.6-.8.4-2.5L2.6 12l1.4-2.3-.4-2.5 2.6-.8L7 3.9l2.5.4z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></IconBase>;
+const SettingsIcon=(p)=><IconBase {...p}><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.5-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3h-6l-.3 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.5L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.5 2.4-1a7.6 7.6 0 0 0 1.7 1L9 21h6l.3-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.5z"/></IconBase>;
+
+const ALERT_ICONS = { Typhoon: Siren, Flood: Droplets, Earthquake: Construction, Road: Construction, Health: Siren, Fire: Flame, Power: Megaphone, Water: Droplets, Heat: Sun, General: Megaphone };
+
+/* ============================================================ SIMPLE CHARTS */
+function SimpleBarChart({ data, xKey, yKey, color, dark }){
+  const max = Math.max(...data.map(d=>d[yKey]), 1);
+  return (
+    <div className="flex items-end gap-3 h-52 px-1">
+      {data.map((d,i)=>(
+        <div key={i} className="flex-1 flex flex-col items-center gap-2">
+          <div className="w-full rounded-t-lg transition-all" style={{ height: `${(d[yKey]/max)*160}px`, background: color, minHeight: 4 }} title={d[yKey]}/>
+          <span className="text-[11px]" style={{ color: C.slate }}>{d[xKey]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function SimpleLineChart({ data, xKey, yKey, color }){
+  const max = Math.max(...data.map(d=>d[yKey]), 1);
+  const w = 560, h = 180, pad = 20;
+  const pts = data.map((d,i)=>{
+    const x = pad + (i/(data.length-1))*(w-pad*2);
+    const y = h - pad - (d[yKey]/max)*(h-pad*2);
+    return [x,y];
+  });
+  const path = pts.map((p,i)=> (i===0?"M":"L")+p[0]+","+p[1]).join(" ");
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-52">
+      <path d={path} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+      {pts.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r="4" fill={color}/>)}
+      {data.map((d,i)=><text key={i} x={pts[i][0]} y={h-2} fontSize="10" textAnchor="middle" fill={C.slate}>{d[xKey]}</text>)}
+    </svg>
+  );
+}
+function SimpleDonut({ data }){
+  const total = data.reduce((s,d)=>s+d.value,0);
+  let acc = 0;
+  const stops = data.map(d=>{
+    const start = (acc/total)*360; acc += d.value;
+    const end = (acc/total)*360;
+    return `${d.color} ${start}deg ${end}deg`;
+  }).join(", ");
+  return (
+    <div className="flex items-center gap-6 flex-wrap">
+      <div className="w-40 h-40 rounded-full shrink-0" style={{ background: `conic-gradient(${stops})` }}>
+        <div className="w-24 h-24 rounded-full bg-white m-8 flex items-center justify-center text-xs font-bold" style={{ color: C.ink }}>{total}</div>
+      </div>
+      <div className="space-y-2">
+        {data.map((d,i)=>(
+          <div key={i} className="flex items-center gap-2 text-sm">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: d.color }}/>
+            <span style={{ color: C.ink }}>{d.name}</span>
+            <span style={{ color: C.slate }}>· {d.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================ MOCK DATA */
+const FIRST_NAMES = ["Maria","Jose","Angelina","Ramon","Liza","Carlos","Fe","Antonio","Corazon","Ricardo","Josefina","Nestor","Elena","Bayani","Rosario","Domingo","Teresita","Eduardo","Consuelo","Marcelo"];
+const LAST_NAMES = ["Santos","Reyes","Cruz","Bautista","Garcia","Manalo","Torres","Flores","Aquino","Dizon","Pineda","Lopez","Castillo","Mercado","Gutierrez","Salazar","Villanueva","Ramos","Navarro","Del Rosario"];
+const PUROKS = ["Purok 1 - Bagong Silang","Purok 2 - San Isidro","Purok 3 - Riverside","Purok 4 - Maligaya","Purok 5 - Bayanihan","Purok 6 - Kalinisan"];
+
+const RESIDENTS = Array.from({ length: 20 }, (_, i) => {
+  const fn = FIRST_NAMES[i % FIRST_NAMES.length];
+  const ln = LAST_NAMES[(i * 3 + 2) % LAST_NAMES.length];
+  return { id: `RES-${String(i + 1).padStart(3, "0")}`, name: `${fn} ${ln}`, purok: PUROKS[i % PUROKS.length],
+    contact: `09${String(150000000 + i * 3210001).slice(0, 9)}`, since: `${2018 + (i % 7)}`, status: i % 9 === 0 ? "Inactive" : "Active" };
+});
+
+const DOCUMENT_TYPES = [
+  { id: "brgy-id", name: "Barangay ID", fee: "₱50.00", days: "1-2 working days" },
+  { id: "clearance", name: "Barangay Clearance", fee: "₱100.00", days: "1-2 working days" },
+  { id: "residency", name: "Certificate of Residency", fee: "₱75.00", days: "Same day" },
+  { id: "business", name: "Business Clearance", fee: "₱250.00", days: "3-5 working days" },
+];
+
+const ALERTS = [
+  { id: "ALT-010", title: "Typhoon Warning: Signal No. 2 Raised Over Pampanga", category: "Typhoon", priority: "Urgent", status: "Active", date: "2026-07-13", body: "PAGASA has raised Tropical Cyclone Wind Signal No. 2 over Pampanga, including Porac. Residents in low-lying and riverside areas of Manibaug Libutad are advised to prepare for possible evacuation. Secure loose objects, charge devices, and monitor official channels for updates." },
+  { id: "ALT-009", title: "Flood Advisory: Rising Water Levels Along Porac River", category: "Flood", priority: "High", status: "Active", date: "2026-07-13", body: "Continuous rainfall has caused water levels along the Porac River to rise. Purok 3 - Riverside and Purok 5 - Bayanihan residents are advised to move valuables to higher ground and be ready for possible evacuation orders." },
+  { id: "ALT-008", title: "Earthquake Advisory: Magnitude 4.2 Recorded in Zambales", category: "Earthquake", priority: "Medium", status: "Resolved", date: "2026-07-10", body: "PHIVOLCS recorded a magnitude 4.2 earthquake with epicenter in Zambales. No damage has been reported in Manibaug Libutad. Aftershocks are possible; residents are advised to inspect their homes for structural damage." },
+  { id: "ALT-007", title: "Road Closure Notice: Barangay Access Road Under Repair", category: "Road", priority: "Low", status: "Active", date: "2026-07-09", body: "The main access road near the barangay hall will be closed for repair from July 9-15. Motorists are advised to use the Riverside alternate route. Expect minor delays." },
+  { id: "ALT-006", title: "Dengue Advisory: Increase in Reported Cases", category: "Health", priority: "Medium", status: "Active", date: "2026-07-07", body: "The barangay health office reports a rise in dengue cases this rainy season. Residents are urged to eliminate stagnant water and participate in the weekly clean-up drive every Saturday, 7:00 AM." },
+  { id: "ALT-005", title: "Scheduled Power Interruption: July 6, 9AM-3PM", category: "Power", priority: "Low", status: "Resolved", date: "2026-07-05", body: "PEZELCO will conduct maintenance work affecting Purok 1 and Purok 2 on July 6 from 9:00 AM to 3:00 PM. Please plan accordingly." },
+  { id: "ALT-004", title: "Water Service Interruption Notice", category: "Water", priority: "Medium", status: "Resolved", date: "2026-06-30", body: "The barangay waterworks system will undergo pipeline maintenance. Expect low water pressure in Purok 4 and Purok 6 for the day." },
+  { id: "ALT-003", title: "Heat Index Advisory: Extreme Caution Level", category: "Heat", priority: "Medium", status: "Resolved", date: "2026-06-20", body: "The heat index is expected to reach extreme caution levels this week. Limit outdoor activities between 11:00 AM and 3:00 PM and stay hydrated, especially children and the elderly." },
+  { id: "ALT-002", title: "Community Fire Drill and Safety Seminar", category: "Fire", priority: "Low", status: "Resolved", date: "2026-06-14", body: "The Bureau of Fire Protection will conduct a community fire drill and safety seminar at the barangay covered court on June 14, 8:00 AM. All residents are encouraged to attend." },
+  { id: "ALT-001", title: "General Announcement: Barangay Assembly Schedule", category: "General", priority: "Low", status: "Resolved", date: "2026-06-05", body: "The quarterly barangay assembly will be held on June 5, 1:00 PM at the covered court. Agenda includes budget updates and community concerns." },
+];
+
+const EVAC_CENTERS = [
+  { name: "Manibaug Libutad Covered Court", capacity: "300 individuals" },
+  { name: "Manibaug Libutad Elementary School", capacity: "500 individuals" },
+  { name: "Barangay Multi-Purpose Hall", capacity: "150 individuals" },
+];
+const HOTLINES = [
+  { name: "Barangay Emergency Response", number: "0917-000-1100" },
+  { name: "Porac MDRRMO", number: "(045) 000-2233" },
+  { name: "Bureau of Fire Protection - Porac", number: "(045) 000-3344" },
+  { name: "PNP Porac Station", number: "(045) 000-4455" },
+  { name: "Rural Health Unit", number: "(045) 000-5566" },
+];
+
+const REQ_STATUSES = ["Pending", "Processing", "Ready for Pickup", "Completed"];
+const REQUESTS = Array.from({ length: 30 }, (_, i) => {
+  const res = RESIDENTS[i % RESIDENTS.length];
+  const doc = DOCUMENT_TYPES[(i * 2 + 1) % DOCUMENT_TYPES.length];
+  const status = REQ_STATUSES[i % REQ_STATUSES.length];
+  const day = 30 - i;
+  return { id: `REQ-${String(i + 1).padStart(3, "0")}`, queue: `MLP-2026-${String(i + 1).padStart(3, "0")}`, requester: res.name,
+    docType: doc.name, purpose: ["Employment","School Requirement","Loan Application","Government Transaction","Business Permit","Travel Requirement"][i % 6],
+    date: `2026-07-${String(Math.max(1, day)).padStart(2, "0")}`, status };
+});
+
+const INITIAL_NOTIFICATIONS = [
+  { id: 1, title: "Your Barangay ID is ready for pickup.", detail: "Request REQ-003 · Queue MLP-2026-003", time: "10 min ago", read: false, kind: "success" },
+  { id: 2, title: "Typhoon Signal No. 2 has been declared.", detail: "Prepare for possible evacuation in low-lying areas.", time: "45 min ago", read: false, kind: "urgent" },
+  { id: 3, title: "Your request is now being processed.", detail: "Request REQ-011 · Barangay Clearance", time: "2 hours ago", read: false, kind: "info" },
+  { id: 4, title: "Flood advisory issued for Purok 3 and Purok 5.", detail: "Move valuables to higher ground.", time: "3 hours ago", read: true, kind: "urgent" },
+  { id: 5, title: "Your Certificate of Residency request was approved.", detail: "Request REQ-018 · Ready in 1-2 working days.", time: "Yesterday", read: true, kind: "success" },
+  { id: 6, title: "Community clean-up drive this Saturday, 7:00 AM.", detail: "Barangay-wide dengue prevention activity.", time: "2 days ago", read: true, kind: "info" },
+];
+
+const MONTHLY_REQUESTS = [{ month: "Feb", requests: 18 },{ month: "Mar", requests: 24 },{ month: "Apr", requests: 21 },{ month: "May", requests: 29 },{ month: "Jun", requests: 26 },{ month: "Jul", requests: 30 }];
+const ALERTS_SENT = [{ month: "Feb", alerts: 3 },{ month: "Mar", alerts: 5 },{ month: "Apr", alerts: 2 },{ month: "May", alerts: 6 },{ month: "Jun", alerts: 4 },{ month: "Jul", alerts: 5 }];
+const ACTIVITY_SPLIT = [
+  { name: "Document Requests", value: 30, color: C.blue600 },
+  { name: "Alert Views", value: 48, color: C.gold },
+  { name: "Profile Updates", value: 12, color: C.green },
+  { name: "Support Inquiries", value: 8, color: C.slate },
+];
+
+/* ============================================================ SHARED UI */
+function Seal({ size = 56, dark }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0">
+      <circle cx="50" cy="50" r="47" fill="none" stroke={dark ? "#3B587F" : C.blue600} strokeWidth="2" />
+      <circle cx="50" cy="50" r="40" fill="none" stroke={C.gold} strokeWidth="1.5" strokeDasharray="2 3" />
+      <path d="M50 22 L58 44 L82 44 L62 58 L70 80 L50 66 L30 80 L38 58 L18 44 L42 44 Z" fill={dark ? "#3B587F" : C.blue600} opacity="0.9" />
+      <circle cx="50" cy="50" r="9" fill={C.gold} />
+    </svg>
+  );
+}
+function StatusBadge({ status }) {
+  const map = {
+    Active: { bg: C.redBg, fg: C.red }, Urgent: { bg: C.redBg, fg: C.red },
+    High: { bg: C.amberBg, fg: C.amber }, Medium: { bg: C.amberBg, fg: C.amber },
+    Low: { bg: C.sky, fg: C.blue800 }, Resolved: { bg: C.greenBg, fg: C.green },
+    Pending: { bg: C.amberBg, fg: C.amber }, Processing: { bg: C.sky, fg: C.blue800 },
+    "Ready for Pickup": { bg: "#EDE9FE", fg: "#6D28D9" }, Completed: { bg: C.greenBg, fg: C.green },
+    Inactive: { bg: "#F1F5F9", fg: C.slate },
+  };
+  const s = map[status] || { bg: "#F1F5F9", fg: C.slate };
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap" style={{ background: s.bg, color: s.fg }}>
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.fg }} />{status}
+    </span>
+  );
+}
+function Toasts({ toasts }) {
+  return (
+    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm">
+      {toasts.map(t => (
+        <div key={t.id} style={{ animation: "slideIn .25s ease-out", borderColor: t.type === "error" ? C.red : C.green }}
+          className="rounded-xl border shadow-lg px-4 py-3 flex items-start gap-3 bg-white">
+          {t.type === "error" ? <XCircle size={18} color={C.red} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} color={C.green} className="mt-0.5 shrink-0" />}
+          <div className="min-w-0">
+            <p className="text-sm font-semibold" style={{ color: C.ink }}>{t.title}</p>
+            {t.desc && <p className="text-xs mt-0.5" style={{ color: C.slate }}>{t.desc}</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+function QueueTicket({ queue, docType, name, dark }) {
+  return (
+    <div className="relative rounded-2xl overflow-hidden shadow-sm" style={{ background: dark ? "#0F1B31" : C.blue900 }}>
+      <div className="p-5 text-white">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-white/70 text-[11px] font-semibold tracking-widest uppercase">
+            <Seal size={22} dark /> Barangay Connect · Queue Ticket
+          </div>
+          <BadgeCheck size={18} className="text-white/70" />
+        </div>
+        <p className="mt-4 text-3xl font-bold tracking-wide" style={{ fontFamily: "'JetBrains Mono', monospace" }}>{queue}</p>
+        <p className="text-sm text-white/80 mt-1">{docType}</p>
+        <div className="mt-4 pt-4 border-t border-dashed border-white/25 flex items-center justify-between text-xs text-white/70">
+          <span>{name}</span><span>Manibaug Libutad, Porac</span>
+        </div>
+      </div>
+      <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full" style={{ background: dark ? "#0B1220" : C.paper }} />
+      <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full" style={{ background: dark ? "#0B1220" : C.paper }} />
+    </div>
+  );
+}
+function EmptyState({ icon: Icon, title, desc, dark }) {
+  return (
+    <div className="flex flex-col items-center justify-center text-center py-16 px-6 rounded-2xl border border-dashed" style={{ borderColor: dark ? "#243349" : "#E2E8F0" }}>
+      <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4" style={{ background: dark ? "#16233B" : C.sky }}><Icon size={24} color={C.blue600} /></div>
+      <p className="font-semibold" style={{ color: dark ? "#E2E8F0" : C.ink }}>{title}</p>
+      <p className="text-sm mt-1 max-w-xs" style={{ color: C.slate }}>{desc}</p>
+    </div>
+  );
+}
+function Skeleton({ className }) { return <div className={cx("animate-pulse rounded-lg bg-slate-200/70", className)} />; }
+function Modal({ open, onClose, title, children, wide }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
+      <div className={cx("relative bg-white rounded-t-2xl sm:rounded-2xl w-full shadow-2xl max-h-[92vh] overflow-y-auto", wide ? "sm:max-w-2xl" : "sm:max-w-md")} style={{ animation: "riseIn .2s ease-out" }}>
+        <div className="sticky top-0 bg-white flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "#EEF2F7" }}>
+          <h3 className="font-bold" style={{ color: C.ink, fontFamily: "'Sora', sans-serif" }}>{title}</h3>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X size={18} /></button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+function Field({ label, children }) {
+  return <label className="block mb-4"><span className="block text-xs font-semibold mb-1.5" style={{ color: C.slate }}>{label}</span>{children}</label>;
+}
+const inputCls = "w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-400 transition";
+
+/* ============================================================ LANDING */
+function Landing({ onStart, onLogin }) {
+  const [statsIn, setStatsIn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setStatsIn(true), 200); return () => clearTimeout(t); }, []);
+  const stats = [
+    { label: "Total Residents Served", value: 4820, suffix: "+" },
+    { label: "Documents Processed", value: 3160, suffix: "+" },
+    { label: "Emergency Alerts Sent", value: 96, suffix: "" },
+  ];
+  const features = [
+    { icon: Siren, title: "Emergency Alert System", desc: "Real-time typhoon, flood, and earthquake advisories sent straight to residents, with evacuation routes and hotlines on hand." },
+    { icon: FileText, title: "Online Document Requests", desc: "Request a Barangay ID, Clearance, or Certificate of Residency from home and track it from submission to pickup." },
+    { icon: ClipboardList, title: "Queue Management", desc: "Every request receives a tracked queue number, so residents know exactly where they stand." },
+    { icon: Bell, title: "Real-Time Notifications", desc: "Status changes, alert declarations, and pickup reminders arrive the moment they happen." },
+  ];
+  return (
+    <div style={{ background: C.paper }} className="min-h-screen">
+      <nav className="sticky top-0 z-40 backdrop-blur bg-white/80 border-b" style={{ borderColor: "#EEF2F7" }}>
+        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Seal size={30} />
+            <div className="leading-tight">
+              <p className="font-bold text-sm" style={{ color: C.blue900, fontFamily: "'Sora', sans-serif" }}>Barangay Connect</p>
+              <p className="text-[10px] tracking-wide" style={{ color: C.slate }}>Manibaug Libutad · Porac, Pampanga</p>
+            </div>
+          </div>
+          <button onClick={onLogin} className="rounded-xl px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90" style={{ background: C.blue600 }}>Resident / Admin Login</button>
+        </div>
+      </nav>
+      <header className="relative overflow-hidden">
+        <div className="absolute inset-0" style={{ background: `radial-gradient(120% 100% at 100% 0%, ${C.sky} 0%, ${C.paper} 55%)` }} />
+        <div className="max-w-6xl mx-auto px-5 pt-16 pb-20 relative grid md:grid-cols-[1.2fr_.8fr] gap-10 items-center">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold mb-5" style={{ background: C.sky, color: C.blue800 }}><Sparkles size={13} /> Official digital services pilot</span>
+            <h1 className="text-4xl sm:text-5xl font-extrabold leading-[1.08] tracking-tight" style={{ color: C.ink, fontFamily: "'Sora', sans-serif" }}>Barangay Connect</h1>
+            <p className="mt-4 text-lg" style={{ color: C.slate }}>A digital platform for emergency alerts and barangay document services — connecting residents and barangay services digitally.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button onClick={onStart} className="rounded-xl px-5 py-3 text-sm font-semibold text-white flex items-center gap-2 transition hover:opacity-90" style={{ background: C.blue600 }}>Get Started <ArrowRight size={16} /></button>
+              <a href="#features" className="rounded-xl px-5 py-3 text-sm font-semibold border flex items-center gap-2 transition hover:bg-slate-50" style={{ borderColor: "#E2E8F0", color: C.ink }}>Learn More</a>
+            </div>
+          </div>
+          <div className="relative">
+            <QueueTicket queue="MLP-2026-014" docType="Barangay Clearance" name="Maria Santos" />
+            <div className="absolute -bottom-5 -left-5 hidden sm:flex items-center gap-2 bg-white rounded-xl shadow-lg px-3.5 py-2.5 border" style={{ borderColor: "#EEF2F7" }}>
+              <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: C.red }} />
+              <span className="text-xs font-semibold" style={{ color: C.ink }}>Typhoon Signal No. 2 active</span>
+            </div>
+          </div>
+        </div>
+      </header>
+      <section id="features" className="max-w-6xl mx-auto px-5 py-16">
+        <p className="text-xs font-bold tracking-widest uppercase mb-2" style={{ color: C.blue600 }}>What the platform does</p>
+        <h2 className="text-2xl sm:text-3xl font-extrabold mb-10" style={{ color: C.ink, fontFamily: "'Sora', sans-serif" }}>Built around two everyday needs</h2>
+        <div className="grid sm:grid-cols-2 gap-5">
+          {features.map((f, i) => (
+            <div key={i} className="rounded-2xl border p-6 bg-white transition hover:shadow-md hover:-translate-y-0.5" style={{ borderColor: "#EEF2F7" }}>
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-4" style={{ background: C.sky }}><f.icon size={20} color={C.blue600} /></div>
+              <p className="font-bold mb-1.5" style={{ color: C.ink, fontFamily: "'Sora', sans-serif" }}>{f.title}</p>
+              <p className="text-sm leading-relaxed" style={{ color: C.slate }}>{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="py-16" style={{ background: C.blue900 }}>
+        <div className="max-w-6xl mx-auto px-5 grid sm:grid-cols-3 gap-8 text-center">
+          {stats.map((s, i) => (
+            <div key={i}>
+              <p className="text-4xl font-extrabold text-white tabular-nums transition-all duration-700" style={{ fontFamily: "'JetBrains Mono', monospace", opacity: statsIn ? 1 : 0, transform: statsIn ? "translateY(0)" : "translateY(8px)" }}>{s.value.toLocaleString()}{s.suffix}</p>
+              <p className="text-sm text-white/70 mt-2">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+      <footer className="border-t" style={{ borderColor: "#EEF2F7" }}>
+        <div className="max-w-6xl mx-auto px-5 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5"><Seal size={24} /><p className="text-xs" style={{ color: C.slate }}>© 2026 Barangay Connect · Manibaug Libutad, Porac, Pampanga</p></div>
+          <p className="text-xs" style={{ color: C.slate }}>Academic capstone prototype — data shown is illustrative.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/* ============================================================ LOGIN */
+function Login({ onBack, onLogin, notify }) {
+  const [role, setRole] = useState("resident");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const creds = { resident: "resident@test.com", admin: "admin@test.com" };
+  const fill = () => { setEmail(creds[role]); setPassword("123456"); };
+  const submit = (e) => {
+    e.preventDefault();
+    if (email !== creds[role] || password !== "123456") { notify("Login failed", "Check the demo credentials and try again.", "error"); return; }
+    setLoading(true);
+    setTimeout(() => { setLoading(false); onLogin(role); }, 700);
+  };
+  return (
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: C.paper }}>
+      <div className="w-full max-w-sm">
+        <button onClick={onBack} className="flex items-center gap-1.5 text-sm mb-6 font-medium" style={{ color: C.slate }}><ChevronLeft size={16} /> Back to home</button>
+        <div className="flex items-center gap-2.5 mb-8">
+          <Seal size={36} />
+          <div><p className="font-bold" style={{ color: C.blue900, fontFamily: "'Sora', sans-serif" }}>Barangay Connect</p><p className="text-xs" style={{ color: C.slate }}>Sign in to continue</p></div>
+        </div>
+        <div className="flex rounded-xl border p-1 mb-6 bg-white" style={{ borderColor: "#E2E8F0" }}>
+          {["resident", "admin"].map(r => (
+            <button key={r} onClick={() => setRole(r)} className="flex-1 rounded-lg py-2 text-sm font-semibold capitalize transition" style={{ background: role === r ? C.blue600 : "transparent", color: role === r ? "white" : C.slate }}>{r === "resident" ? "Resident" : "Barangay Admin"}</button>
+          ))}
+        </div>
+        <form onSubmit={submit} className="bg-white rounded-2xl border p-6 shadow-sm" style={{ borderColor: "#EEF2F7" }}>
+          <Field label="Email address"><input className={inputCls} type="email" placeholder={creds[role]} value={email} onChange={e => setEmail(e.target.value)} /></Field>
+          <Field label="Password"><input className={inputCls} type="password" placeholder="123456" value={password} onChange={e => setPassword(e.target.value)} /></Field>
+          <button type="submit" disabled={loading} className="w-full rounded-xl py-2.5 text-sm font-semibold text-white flex items-center justify-center gap-2 transition hover:opacity-90 disabled:opacity-70" style={{ background: C.blue600 }}>
+            {loading ? <><Loader2 size={16} className="spin" /> Signing in…</> : "Sign In"}
+          </button>
+          <button type="button" onClick={fill} className="w-full mt-2 rounded-xl py-2.5 text-sm font-semibold border transition hover:bg-slate-50" style={{ borderColor: "#E2E8F0", color: C.ink }}>Use demo {role} account</button>
+          <p className="text-[11px] text-center mt-4" style={{ color: C.slate }}>Demo: {creds[role]} · 123456</p>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================ DASHBOARD SHELL */
+function Sidebar({ items, active, onSelect, open, onClose, dark, role, onLogout }) {
+  return (
+    <React.Fragment>
+      {open && <div className="fixed inset-0 bg-slate-900/50 z-30 lg:hidden" onClick={onClose} />}
+      <aside className={cx("fixed lg:sticky top-0 left-0 h-screen w-64 z-40 flex flex-col transition-transform duration-200 lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")} style={{ background: dark ? "#0B1220" : C.blue900 }}>
+        <div className="flex items-center gap-2.5 px-5 h-16 shrink-0 border-b border-white/10">
+          <Seal size={28} dark />
+          <div className="leading-tight"><p className="font-bold text-sm text-white" style={{ fontFamily: "'Sora', sans-serif" }}>Barangay Connect</p><p className="text-[10px] text-white/50">{role === "admin" ? "Admin Console" : "Resident Portal"}</p></div>
+          <button onClick={onClose} className="ml-auto lg:hidden text-white/70"><X size={18} /></button>
+        </div>
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+          {items.map(it => (
+            <button key={it.key} onClick={() => { onSelect(it.key); onClose(); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition relative" style={{ background: active === it.key ? "rgba(255,255,255,0.12)" : "transparent", color: active === it.key ? "white" : "rgba(255,255,255,0.65)" }}>
+              <it.icon size={17} />{it.label}
+              {it.badge ? <span className="ml-auto text-[10px] font-bold rounded-full px-1.5 py-0.5" style={{ background: C.gold, color: "#231A00" }}>{it.badge}</span> : null}
+            </button>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-white/10">
+          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 transition"><LogOut size={17} /> Log Out</button>
+        </div>
+      </aside>
+    </React.Fragment>
+  );
+}
+function Topbar({ onMenu, title, dark, setDark, search, setSearch, unread, onBell, avatarLabel }) {
+  return (
+    <div className="sticky top-0 z-20 h-16 flex items-center gap-3 px-4 sm:px-6 border-b backdrop-blur" style={{ background: dark ? "rgba(11,18,32,0.85)" : "rgba(255,255,255,0.85)", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+      <button onClick={onMenu} className="lg:hidden p-2 rounded-lg" style={{ color: dark ? "#CBD5E1" : C.ink }}><Menu size={20} /></button>
+      <h1 className="font-bold hidden sm:block" style={{ color: dark ? "#F1F5F9" : C.ink, fontFamily: "'Sora', sans-serif" }}>{title}</h1>
+      {typeof search === "string" && (
+        <div className="flex-1 max-w-sm ml-2 relative hidden sm:block">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: C.slate }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search…" className="w-full rounded-xl pl-9 pr-3 py-2 text-sm outline-none border" style={{ background: dark ? "#0F1B31" : C.paper, borderColor: dark ? "#1B2A44" : "#E2E8F0", color: dark ? "#E2E8F0" : C.ink }} />
+        </div>
+      )}
+      <div className="ml-auto flex items-center gap-2">
+        <button onClick={() => setDark(!dark)} className="p-2 rounded-lg transition" style={{ color: dark ? "#CBD5E1" : C.ink, background: dark ? "#0F1B31" : C.paper }}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+        <button onClick={onBell} className="relative p-2 rounded-lg transition" style={{ color: dark ? "#CBD5E1" : C.ink, background: dark ? "#0F1B31" : C.paper }}>
+          <Bell size={17} />{unread > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center text-white" style={{ background: C.red }}>{unread}</span>}
+        </button>
+        <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: C.blue600 }}>{avatarLabel}</div>
+      </div>
+    </div>
+  );
+}
+function StatCard({ icon: Icon, label, value, tint, dark }) {
+  return (
+    <div className="rounded-2xl border p-5 transition hover:shadow-md" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+      <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ background: tint + "22" }}><Icon size={18} color={tint} /></div>
+      <p className="text-2xl font-extrabold tabular-nums" style={{ color: dark ? "#F1F5F9" : C.ink, fontFamily: "'JetBrains Mono', monospace" }}>{value}</p>
+      <p className="text-xs mt-1" style={{ color: C.slate }}>{label}</p>
+    </div>
+  );
+}
+function Pagination({ page, setPage, total, perPage }) {
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  return (
+    <div className="flex items-center justify-between px-1 pt-4 text-sm">
+      <p style={{ color: C.slate }}>Page {page} of {pages}</p>
+      <div className="flex gap-1.5">
+        <button disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="w-8 h-8 rounded-lg border flex items-center justify-center disabled:opacity-40" style={{ borderColor: "#E2E8F0" }}><ChevronLeft size={15} /></button>
+        <button disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="w-8 h-8 rounded-lg border flex items-center justify-center disabled:opacity-40" style={{ borderColor: "#E2E8F0" }}><ChevronRight size={15} /></button>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================ RESIDENT APP */
+const RESIDENT_NAV = [
+  { key: "dashboard", label: "Dashboard", icon: Home },
+  { key: "alerts", label: "Emergency Alerts", icon: AlertTriangle },
+  { key: "request", label: "Request Documents", icon: FileText },
+  { key: "myrequests", label: "My Requests", icon: ClipboardList },
+  { key: "notifications", label: "Notifications", icon: Bell },
+  { key: "profile", label: "Profile", icon: User },
+];
+function ResidentApp({ dark, setDark, notify, notifications, setNotifications, requests, setRequests, onLogout }) {
+  const [tab, setTab] = useState("dashboard");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [alertFilter, setAlertFilter] = useState("All");
+  const [activeAlert, setActiveAlert] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [reqPage, setReqPage] = useState(1);
+  const [lastTicket, setLastTicket] = useState(null);
+  const myName = "Josefina Cruz";
+  const myRequests = useMemo(() => requests.filter(r => r.requester === myName || r.mine), [requests]);
+  const unread = notifications.filter(n => !n.read).length;
+  useEffect(() => { setLoading(true); const t = setTimeout(() => setLoading(false), 400); return () => clearTimeout(t); }, [tab]);
+  const nav = RESIDENT_NAV.map(n => n.key === "notifications" ? { ...n, badge: unread || undefined } : n);
+  const titleMap = { dashboard: "Dashboard", alerts: "Emergency Alerts", request: "Request Documents", myrequests: "My Requests", notifications: "Notifications", profile: "Profile" };
+  const filteredAlerts = ALERTS.filter(a => alertFilter === "All" ? true : a.status === alertFilter || a.priority === alertFilter);
+
+  function submitRequest(form) {
+    const num = requests.length + 1;
+    const queue = `MLP-2026-${String(num).padStart(3, "0")}`;
+    const newReq = { id: `REQ-${String(num).padStart(3, "0")}`, queue, requester: myName, docType: form.docType, purpose: form.purpose, date: "2026-07-14", status: "Pending", mine: true };
+    setRequests(prev => [newReq, ...prev]);
+    setLastTicket(newReq);
+    notify("Request submitted", `Queue number ${queue} generated.`, "success");
+    setNotifications(prev => [{ id: Date.now(), title: `Your ${form.docType} request has been received.`, detail: `Queue ${queue}`, time: "Just now", read: false, kind: "info" }, ...prev]);
+  }
+  const pendingCount = myRequests.filter(r => r.status === "Pending" || r.status === "Processing").length;
+  const approvedCount = myRequests.filter(r => r.status === "Completed" || r.status === "Ready for Pickup").length;
+
+  return (
+    <div className="min-h-screen flex" style={{ background: dark ? "#0B1220" : C.paper }}>
+      <Sidebar items={nav} active={tab} onSelect={setTab} open={menuOpen} onClose={() => setMenuOpen(false)} dark={dark} role="resident" onLogout={onLogout} />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Topbar onMenu={() => setMenuOpen(true)} title={titleMap[tab]} dark={dark} setDark={setDark} search={tab === "myrequests" ? search : undefined} setSearch={setSearch} unread={unread} onBell={() => setTab("notifications")} avatarLabel="JC" />
+        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">
+          {loading ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
+          ) : tab === "dashboard" ? (
+            <div className="space-y-6" style={{ animation: "fadeIn .25s ease-out" }}>
+              <div><p className="text-sm" style={{ color: C.slate }}>Welcome back,</p><h2 className="text-xl font-extrabold" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>{myName}</h2></div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard icon={Clock} label="Pending Requests" value={pendingCount} tint={C.amber} dark={dark} />
+                <StatCard icon={CheckCircle2} label="Approved Documents" value={approvedCount} tint={C.green} dark={dark} />
+                <StatCard icon={Bell} label="Unread Alerts" value={unread} tint={C.red} dark={dark} />
+                <StatCard icon={IdCard} label="Queue Number" value={myRequests[0] ? myRequests[0].queue.split("-").pop() : "—"} tint={C.blue600} dark={dark} />
+              </div>
+              <div className="grid lg:grid-cols-[1.4fr_1fr] gap-5">
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <p className="font-bold mb-4" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>Recent Activity</p>
+                  <div className="space-y-3">
+                    {notifications.slice(0, 5).map(n => (
+                      <div key={n.id} className="flex items-start gap-3 text-sm">
+                        <div className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: n.kind === "urgent" ? C.red : n.kind === "success" ? C.green : C.blue600 }} />
+                        <div><p style={{ color: dark ? "#E2E8F0" : C.ink }}>{n.title}</p><p className="text-xs mt-0.5" style={{ color: C.slate }}>{n.time}</p></div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : C.blue900, borderColor: dark ? "#1B2A44" : "transparent" }}>
+                  <p className="font-bold text-white mb-2" style={{ fontFamily: "'Sora', sans-serif" }}>Need a document?</p>
+                  <p className="text-sm text-white/70 mb-4">Submit a request and get a tracked queue number in seconds.</p>
+                  <button onClick={() => setTab("request")} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white flex items-center gap-2" style={{ background: C.blue600 }}>Request Documents <MoveRight size={15} /></button>
+                </div>
+              </div>
+            </div>
+          ) : tab === "alerts" ? (
+            <div className="space-y-5" style={{ animation: "fadeIn .25s ease-out" }}>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {["All", "Active", "Urgent", "Resolved"].map(f => (
+                  <button key={f} onClick={() => setAlertFilter(f)} className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition" style={{ background: alertFilter === f ? C.blue600 : "transparent", color: alertFilter === f ? "white" : (dark ? "#CBD5E1" : C.ink), borderColor: alertFilter === f ? C.blue600 : (dark ? "#1B2A44" : "#E2E8F0") }}>{f}</button>
+                ))}
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                {filteredAlerts.map(a => {
+                  const Icon = ALERT_ICONS[a.category] || Megaphone;
+                  return (
+                    <button key={a.id} onClick={() => setActiveAlert(a)} className="text-left rounded-2xl border p-5 transition hover:shadow-md hover:-translate-y-0.5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: C.redBg }}><Icon size={18} color={C.red} /></div>
+                        <StatusBadge status={a.priority} />
+                      </div>
+                      <p className="font-bold text-sm leading-snug" style={{ color: dark ? "white" : C.ink }}>{a.title}</p>
+                      <div className="flex items-center gap-2 mt-3 text-xs" style={{ color: C.slate }}><StatusBadge status={a.status} /> <span>{a.date}</span></div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <p className="font-bold mb-3 flex items-center gap-2" style={{ color: dark ? "white" : C.ink }}><MapPin size={16} color={C.blue600} /> Evacuation Centers</p>
+                  <div className="space-y-3">{EVAC_CENTERS.map((e, i) => (<div key={i} className="text-sm"><p style={{ color: dark ? "#E2E8F0" : C.ink }}>{e.name}</p><p className="text-xs" style={{ color: C.slate }}>Capacity: {e.capacity}</p></div>))}</div>
+                </div>
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <p className="font-bold mb-3 flex items-center gap-2" style={{ color: dark ? "white" : C.ink }}><Phone size={16} color={C.blue600} /> Emergency Hotlines</p>
+                  <div className="space-y-3">{HOTLINES.map((h, i) => (<div key={i} className="text-sm flex items-center justify-between"><span style={{ color: dark ? "#E2E8F0" : C.ink }}>{h.name}</span><span className="font-semibold tabular-nums" style={{ color: C.blue600, fontFamily: "'JetBrains Mono', monospace" }}>{h.number}</span></div>))}</div>
+                </div>
+              </div>
+            </div>
+          ) : tab === "request" ? (
+            <RequestForm dark={dark} onSubmit={submitRequest} lastTicket={lastTicket} />
+          ) : tab === "myrequests" ? (
+            <RequestsTable dark={dark} rows={myRequests.length ? myRequests : requests.slice(0, 6)} search={search} page={reqPage} setPage={setReqPage} />
+          ) : tab === "notifications" ? (
+            <NotificationsList dark={dark} notifications={notifications} setNotifications={setNotifications} />
+          ) : (<ProfileTab dark={dark} name={myName} />)}
+        </main>
+        <p className="text-center text-xs py-6" style={{ color: C.slate }}>© 2026 Barangay Connect · Manibaug Libutad, Porac, Pampanga</p>
+      </div>
+      <Modal open={!!activeAlert} onClose={() => setActiveAlert(null)} title={activeAlert && activeAlert.title} wide>
+        {activeAlert && (<div><div className="flex items-center gap-2 mb-4"><StatusBadge status={activeAlert.priority} /><StatusBadge status={activeAlert.status} /><span className="text-xs" style={{ color: C.slate }}>{activeAlert.date}</span></div><p className="text-sm leading-relaxed" style={{ color: C.ink }}>{activeAlert.body}</p></div>)}
+      </Modal>
+    </div>
+  );
+}
+function RequestForm({ dark, onSubmit, lastTicket }) {
+  const [form, setForm] = useState({ docType: DOCUMENT_TYPES[0].name, name: "", address: "", contact: "", purpose: "", file: "" });
+  const [submitted, setSubmitted] = useState(false);
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  if (submitted && lastTicket) {
+    return (
+      <div className="max-w-md mx-auto text-center space-y-5" style={{ animation: "fadeIn .25s ease-out" }}>
+        <div className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center" style={{ background: C.greenBg }}><CheckCircle2 size={26} color={C.green} /></div>
+        <h2 className="font-extrabold text-lg" style={{ color: dark ? "white" : C.ink }}>Request submitted</h2>
+        <p className="text-sm" style={{ color: C.slate }}>Track its progress anytime from My Requests.</p>
+        <QueueTicket queue={lastTicket.queue} docType={lastTicket.docType} name={form.name || "Resident"} dark={dark} />
+        <button onClick={() => setSubmitted(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold border" style={{ borderColor: "#E2E8F0", color: dark ? "white" : C.ink }}>Submit another request</button>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit(form); setSubmitted(true); }} className="max-w-2xl mx-auto rounded-2xl border p-6" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7", animation: "fadeIn .25s ease-out" }}>
+      <p className="font-bold mb-1" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>New document request</p>
+      <p className="text-sm mb-5" style={{ color: C.slate }}>Fill out the form below. A queue number will be generated on submission.</p>
+      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 mb-1">
+        {DOCUMENT_TYPES.map(d => (
+          <button type="button" key={d.id} onClick={() => setForm(f => ({ ...f, docType: d.name }))} className="text-left rounded-xl border p-3 mb-3 transition" style={{ borderColor: form.docType === d.name ? C.blue600 : (dark ? "#1B2A44" : "#E2E8F0"), background: form.docType === d.name ? C.sky : "transparent" }}>
+            <p className="text-sm font-semibold" style={{ color: dark ? "#E2E8F0" : C.ink }}>{d.name}</p>
+            <p className="text-xs mt-0.5" style={{ color: C.slate }}>{d.fee} · {d.days}</p>
+          </button>
+        ))}
+      </div>
+      <div className="grid sm:grid-cols-2 gap-x-4">
+        <Field label="Full Name"><input required className={inputCls} value={form.name} onChange={set("name")} placeholder="Juan Dela Cruz" /></Field>
+        <Field label="Contact Number"><input required className={inputCls} value={form.contact} onChange={set("contact")} placeholder="09XX XXX XXXX" /></Field>
+      </div>
+      <Field label="Address"><input required className={inputCls} value={form.address} onChange={set("address")} placeholder="Purok, Manibaug Libutad, Porac, Pampanga" /></Field>
+      <Field label="Purpose"><input required className={inputCls} value={form.purpose} onChange={set("purpose")} placeholder="e.g. Employment requirement" /></Field>
+      <Field label="Upload Valid ID">
+        <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-6 text-sm cursor-pointer transition hover:bg-slate-50" style={{ borderColor: "#CBD5E1", color: C.slate }}>
+          <Upload size={16} /> {form.file || "Click to upload (mock)"}
+          <input type="file" className="hidden" onChange={() => setForm(f => ({ ...f, file: "ID_uploaded.jpg" }))} />
+        </label>
+      </Field>
+      <button type="submit" className="w-full mt-2 rounded-xl py-2.5 text-sm font-semibold text-white" style={{ background: C.blue600 }}>Submit Request</button>
+    </form>
+  );
+}
+function RequestsTable({ dark, rows, search, page, setPage, admin, onAction }) {
+  const filtered = rows.filter(r => (r.requester + r.docType + r.queue).toLowerCase().includes((search || "").toLowerCase()));
+  const perPage = 8;
+  const paged = filtered.slice((page - 1) * perPage, page * perPage);
+  if (filtered.length === 0) return <EmptyState icon={ClipboardList} title="No requests found" desc="Try adjusting your search, or submit a new document request." dark={dark} />;
+  return (
+    <div className="rounded-2xl border overflow-hidden" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7", animation: "fadeIn .25s ease-out" }}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left border-b" style={{ borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+            {["Request ID", admin ? "Requester" : null, "Document Type", "Date", "Status", "Queue #", admin ? "Actions" : null].filter(Boolean).map(h => (<th key={h} className="px-4 py-3 font-semibold text-xs uppercase tracking-wide" style={{ color: C.slate }}>{h}</th>))}
+          </tr></thead>
+          <tbody>
+            {paged.map(r => (
+              <tr key={r.id} className="border-b last:border-0 transition hover:bg-slate-50/50" style={{ borderColor: dark ? "#16233B" : "#F1F5F9" }}>
+                <td className="px-4 py-3 font-medium" style={{ color: dark ? "#E2E8F0" : C.ink }}>{r.id}</td>
+                {admin && <td className="px-4 py-3" style={{ color: dark ? "#CBD5E1" : C.ink }}>{r.requester}</td>}
+                <td className="px-4 py-3" style={{ color: dark ? "#CBD5E1" : C.ink }}>{r.docType}</td>
+                <td className="px-4 py-3" style={{ color: C.slate }}>{r.date}</td>
+                <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                <td className="px-4 py-3 font-semibold tabular-nums" style={{ color: C.blue600, fontFamily: "'JetBrains Mono', monospace" }}>{r.queue}</td>
+                {admin && (<td className="px-4 py-3"><div className="flex items-center gap-1">
+                  <button title="Approve" onClick={() => onAction(r.id, "Processing")} className="p-1.5 rounded-lg hover:bg-slate-100"><ThumbsUp size={14} color={C.green} /></button>
+                  <button title="Reject" onClick={() => onAction(r.id, "Pending")} className="p-1.5 rounded-lg hover:bg-slate-100"><ThumbsDown size={14} color={C.red} /></button>
+                  <button title="Ready" onClick={() => onAction(r.id, "Ready for Pickup")} className="p-1.5 rounded-lg hover:bg-slate-100"><PackageOpen size={14} color={C.amber} /></button>
+                  <button title="Completed" onClick={() => onAction(r.id, "Completed")} className="p-1.5 rounded-lg hover:bg-slate-100"><PackageCheck size={14} color={C.blue600} /></button>
+                </div></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="px-4 pb-3"><Pagination page={page} setPage={setPage} total={filtered.length} perPage={perPage} /></div>
+    </div>
+  );
+}
+function NotificationsList({ dark, notifications, setNotifications }) {
+  if (notifications.length === 0) return <EmptyState icon={Bell} title="You're all caught up" desc="New alerts and request updates will show up here." dark={dark} />;
+  return (
+    <div className="space-y-3 max-w-2xl" style={{ animation: "fadeIn .25s ease-out" }}>
+      {notifications.map(n => (
+        <button key={n.id} onClick={() => setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, read: true } : x))} className="w-full text-left flex items-start gap-3 rounded-2xl border p-4 transition hover:shadow-sm" style={{ background: dark ? (n.read ? "#0F1B31" : "#122444") : (n.read ? "white" : C.sky), borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: n.kind === "urgent" ? C.redBg : n.kind === "success" ? C.greenBg : C.sky }}>
+            {n.kind === "urgent" ? <AlertTriangle size={16} color={C.red} /> : n.kind === "success" ? <CheckCircle2 size={16} color={C.green} /> : <Bell size={16} color={C.blue600} />}
+          </div>
+          <div className="min-w-0"><p className="text-sm font-semibold" style={{ color: dark ? "white" : C.ink }}>{n.title}</p><p className="text-xs mt-0.5" style={{ color: C.slate }}>{n.detail}</p><p className="text-[11px] mt-1" style={{ color: C.slate }}>{n.time}</p></div>
+          {!n.read && <span className="ml-auto w-2 h-2 rounded-full shrink-0 mt-1" style={{ background: C.blue600 }} />}
+        </button>
+      ))}
+    </div>
+  );
+}
+function ProfileTab({ dark, name }) {
+  const [form, setForm] = useState({ name, contact: "0917-234-5678", address: "Purok 2 - San Isidro, Manibaug Libutad, Porac", email: "resident@test.com" });
+  const [saved, setSaved] = useState(false);
+  return (
+    <div className="max-w-lg" style={{ animation: "fadeIn .25s ease-out" }}>
+      <div className="flex items-center gap-4 mb-6">
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white" style={{ background: C.blue600 }}>{form.name.split(" ").map(w => w[0]).join("")}</div>
+        <div><p className="font-bold" style={{ color: dark ? "white" : C.ink }}>{form.name}</p><p className="text-xs" style={{ color: C.slate }}>Verified Resident · Manibaug Libutad</p></div>
+      </div>
+      <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+        <Field label="Full Name"><input className={inputCls} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></Field>
+        <Field label="Contact Number"><input className={inputCls} value={form.contact} onChange={e => setForm(f => ({ ...f, contact: e.target.value }))} /></Field>
+        <Field label="Address"><input className={inputCls} value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></Field>
+        <Field label="Email"><input className={inputCls} value={form.email} disabled /></Field>
+        <button onClick={() => { setSaved(true); setTimeout(() => setSaved(false), 2000); }} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white" style={{ background: C.blue600 }}>{saved ? "Saved ✓" : "Save Changes"}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================ ADMIN APP */
+const ADMIN_NAV = [
+  { key: "dashboard", label: "Dashboard", icon: Home },
+  { key: "alerts", label: "Emergency Alerts", icon: AlertTriangle },
+  { key: "requests", label: "Document Requests", icon: FileText },
+  { key: "residents", label: "Residents", icon: Users },
+  { key: "reports", label: "Reports", icon: BarChart3 },
+  { key: "settings", label: "Settings", icon: SettingsIcon },
+];
+function AdminApp({ dark, setDark, notify, notifications, requests, setRequests, alerts, setAlerts, onLogout }) {
+  const [tab, setTab] = useState("dashboard");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [respage, setRespage] = useState(1);
+  const [alertModal, setAlertModal] = useState(null);
+  const titleMap = { dashboard: "Admin Dashboard", alerts: "Emergency Alert Management", requests: "Document Request Management", residents: "Residents", reports: "Reports", settings: "Settings" };
+  const handleAction = (id, status) => { setRequests(prev => prev.map(r => r.id === id ? { ...r, status } : r)); notify("Request updated", `${id} marked as ${status}.`, "success"); };
+  const saveAlert = (a) => {
+    if (a.id && alerts.some(x => x.id === a.id)) { setAlerts(prev => prev.map(x => x.id === a.id ? a : x)); notify("Alert updated", a.title, "success"); }
+    else { const id = `ALT-${String(alerts.length + 1).padStart(3, "0")}`; setAlerts(prev => [{ ...a, id, date: "2026-07-14", status: "Active" }, ...prev]); notify("Alert published", a.title, "success"); }
+    setAlertModal(null);
+  };
+  const deleteAlert = (id) => { setAlerts(prev => prev.filter(a => a.id !== id)); notify("Alert deleted", id, "success"); };
+  const pending = requests.filter(r => r.status === "Pending").length;
+  const activeAlerts = alerts.filter(a => a.status === "Active").length;
+  return (
+    <div className="min-h-screen flex" style={{ background: dark ? "#0B1220" : C.paper }}>
+      <Sidebar items={ADMIN_NAV} active={tab} onSelect={setTab} open={menuOpen} onClose={() => setMenuOpen(false)} dark={dark} role="admin" onLogout={onLogout} />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Topbar onMenu={() => setMenuOpen(true)} title={titleMap[tab]} dark={dark} setDark={setDark} search={(tab === "requests" || tab === "residents") ? search : undefined} setSearch={setSearch} unread={notifications.filter(n => !n.read).length} onBell={() => {}} avatarLabel="AD" />
+        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">
+          {tab === "dashboard" && (
+            <div className="space-y-6" style={{ animation: "fadeIn .25s ease-out" }}>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard icon={Clock} label="Pending Requests" value={pending} tint={C.amber} dark={dark} />
+                <StatCard icon={FileText} label="Total Requests" value={requests.length} tint={C.blue600} dark={dark} />
+                <StatCard icon={AlertTriangle} label="Active Alerts" value={activeAlerts} tint={C.red} dark={dark} />
+                <StatCard icon={Users} label="Registered Residents" value={RESIDENTS.length} tint={C.green} dark={dark} />
+              </div>
+              <div className="grid lg:grid-cols-2 gap-5">
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <div className="flex items-center justify-between mb-4"><p className="font-bold" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>Recent Requests</p><button onClick={() => setTab("requests")} className="text-xs font-semibold flex items-center gap-1" style={{ color: C.blue600 }}>View all <ChevronRight size={13} /></button></div>
+                  <div className="space-y-2.5">{requests.slice(0, 5).map(r => (<div key={r.id} className="flex items-center justify-between text-sm"><div><p style={{ color: dark ? "#E2E8F0" : C.ink }}>{r.requester}</p><p className="text-xs" style={{ color: C.slate }}>{r.docType}</p></div><StatusBadge status={r.status} /></div>))}</div>
+                </div>
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <div className="flex items-center justify-between mb-4"><p className="font-bold" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>Recent Alerts</p><button onClick={() => setTab("alerts")} className="text-xs font-semibold flex items-center gap-1" style={{ color: C.blue600 }}>Manage <ChevronRight size={13} /></button></div>
+                  <div className="space-y-2.5">{alerts.slice(0, 5).map(a => (<div key={a.id} className="flex items-center justify-between text-sm gap-2"><p className="truncate" style={{ color: dark ? "#E2E8F0" : C.ink }}>{a.title}</p><StatusBadge status={a.priority} /></div>))}</div>
+                </div>
+              </div>
+            </div>
+          )}
+          {tab === "alerts" && (
+            <div className="space-y-4" style={{ animation: "fadeIn .25s ease-out" }}>
+              <div className="flex justify-end"><button onClick={() => setAlertModal({ title: "", category: "General", priority: "Low", body: "" })} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white flex items-center gap-2" style={{ background: C.blue600 }}><Plus size={16} /> Create Alert</button></div>
+              <div className="grid gap-3">
+                {alerts.map(a => {
+                  const AIcon = ALERT_ICONS[a.category] || Megaphone;
+                  return (
+                    <div key={a.id} className="rounded-2xl border p-4 flex items-center gap-4" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: C.redBg }}><AIcon size={18} color={C.red} /></div>
+                      <div className="min-w-0 flex-1"><p className="text-sm font-semibold truncate" style={{ color: dark ? "white" : C.ink }}>{a.title}</p><div className="flex items-center gap-2 mt-1"><StatusBadge status={a.priority} /><StatusBadge status={a.status} /><span className="text-xs" style={{ color: C.slate }}>{a.date}</span></div></div>
+                      <div className="flex items-center gap-1 shrink-0"><button onClick={() => setAlertModal(a)} className="p-2 rounded-lg hover:bg-slate-100"><Pencil size={15} color={C.blue600} /></button><button onClick={() => deleteAlert(a.id)} className="p-2 rounded-lg hover:bg-slate-100"><Trash2 size={15} color={C.red} /></button></div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {tab === "requests" && <RequestsTable dark={dark} rows={requests} search={search} page={page} setPage={setPage} admin onAction={handleAction} />}
+          {tab === "residents" && (
+            <div className="rounded-2xl border overflow-hidden" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7", animation: "fadeIn .25s ease-out" }}>
+              <div className="overflow-x-auto"><table className="w-full text-sm">
+                <thead><tr className="text-left border-b" style={{ borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>{["Resident ID", "Name", "Purok", "Contact", "Member Since", "Status"].map(h => <th key={h} className="px-4 py-3 font-semibold text-xs uppercase tracking-wide" style={{ color: C.slate }}>{h}</th>)}</tr></thead>
+                <tbody>{RESIDENTS.filter(r => r.name.toLowerCase().includes(search.toLowerCase())).slice((respage - 1) * 8, respage * 8).map(r => (
+                  <tr key={r.id} className="border-b last:border-0 hover:bg-slate-50/50" style={{ borderColor: dark ? "#16233B" : "#F1F5F9" }}>
+                    <td className="px-4 py-3 font-medium" style={{ color: dark ? "#E2E8F0" : C.ink }}>{r.id}</td>
+                    <td className="px-4 py-3" style={{ color: dark ? "#E2E8F0" : C.ink }}>{r.name}</td>
+                    <td className="px-4 py-3" style={{ color: C.slate }}>{r.purok}</td>
+                    <td className="px-4 py-3 tabular-nums" style={{ color: C.slate, fontFamily: "'JetBrains Mono', monospace" }}>{r.contact}</td>
+                    <td className="px-4 py-3" style={{ color: C.slate }}>{r.since}</td>
+                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+              <div className="px-4 pb-3"><Pagination page={respage} setPage={setRespage} total={RESIDENTS.length} perPage={8} /></div>
+            </div>
+          )}
+          {tab === "reports" && (
+            <div className="space-y-5" style={{ animation: "fadeIn .25s ease-out" }}>
+              <div className="grid lg:grid-cols-2 gap-5">
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <p className="font-bold mb-4" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>Monthly Document Requests</p>
+                  <SimpleBarChart data={MONTHLY_REQUESTS} xKey="month" yKey="requests" color={C.blue600} dark={dark} />
+                </div>
+                <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                  <p className="font-bold mb-4" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>Emergency Alerts Sent</p>
+                  <SimpleLineChart data={ALERTS_SENT} xKey="month" yKey="alerts" color={C.red} />
+                </div>
+              </div>
+              <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                <p className="font-bold mb-4" style={{ color: dark ? "white" : C.ink, fontFamily: "'Sora', sans-serif" }}>Resident Activity Breakdown</p>
+                <SimpleDonut data={ACTIVITY_SPLIT} />
+              </div>
+            </div>
+          )}
+          {tab === "settings" && (
+            <div className="max-w-lg space-y-4" style={{ animation: "fadeIn .25s ease-out" }}>
+              <div className="rounded-2xl border p-5 flex items-center justify-between" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                <div><p className="text-sm font-semibold" style={{ color: dark ? "white" : C.ink }}>Dark Mode</p><p className="text-xs" style={{ color: C.slate }}>Switch the console to a low-light theme.</p></div>
+                <button onClick={() => setDark(!dark)} className="w-11 h-6 rounded-full transition relative" style={{ background: dark ? C.blue600 : "#E2E8F0" }}><span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: dark ? 22 : 2 }} /></button>
+              </div>
+              <div className="rounded-2xl border p-5" style={{ background: dark ? "#0F1B31" : "white", borderColor: dark ? "#1B2A44" : "#EEF2F7" }}>
+                <p className="text-sm font-semibold mb-3" style={{ color: dark ? "white" : C.ink }}>Barangay Information</p>
+                <Field label="Barangay Name"><input className={inputCls} defaultValue="Manibaug Libutad" /></Field>
+                <Field label="Municipality"><input className={inputCls} defaultValue="Porac, Pampanga" /></Field>
+                <button className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white" style={{ background: C.blue600 }}>Save Changes</button>
+              </div>
+            </div>
+          )}
+        </main>
+        <p className="text-center text-xs py-6" style={{ color: C.slate }}>© 2026 Barangay Connect · Manibaug Libutad, Porac, Pampanga</p>
+      </div>
+      <Modal open={!!alertModal} onClose={() => setAlertModal(null)} title={alertModal && alertModal.id ? "Edit Alert" : "Create Alert"} wide>{alertModal && <AlertForm data={alertModal} onSave={saveAlert} />}</Modal>
+    </div>
+  );
+}
+function AlertForm({ data, onSave }) {
+  const [form, setForm] = useState(data);
+  return (
+    <div>
+      <Field label="Alert Title"><input className={inputCls} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g. Typhoon Warning: Signal No. 1 Raised" /></Field>
+      <div className="grid sm:grid-cols-2 gap-x-4">
+        <Field label="Category"><select className={inputCls} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>{Object.keys(ALERT_ICONS).map(c => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Priority"><select className={inputCls} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>{["Low", "Medium", "High", "Urgent"].map(p => <option key={p}>{p}</option>)}</select></Field>
+      </div>
+      <Field label="Announcement"><textarea className={cx(inputCls, "min-h-[100px]")} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} placeholder="Full details residents should know…" /></Field>
+      <button onClick={() => onSave(form)} className="w-full rounded-xl py-2.5 text-sm font-semibold text-white" style={{ background: C.blue600 }}>{data.id ? "Save Changes" : "Publish Alert"}</button>
+    </div>
+  );
+}
+
+/* ============================================================ ROOT */
+function Root() {
+  const [view, setView] = useState("landing");
+  const [dark, setDark] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [requests, setRequests] = useState(REQUESTS);
+  const [alerts, setAlerts] = useState(ALERTS);
+  const notify = (title, desc, type) => {
+    const id = Date.now();
+    setToasts(t => [...t, { id, title, desc, type: type || "success" }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3200);
+  };
+  const handleLogin = (r) => { setView(r === "admin" ? "admin" : "resident"); notify("Welcome back!", r === "admin" ? "Signed in as Barangay Admin." : "Signed in as Resident.", "success"); };
+  const handleLogout = () => setView("landing");
+  return (
+    <div>
+      {view === "landing" && <Landing onStart={() => setView("login")} onLogin={() => setView("login")} />}
+      {view === "login" && <Login onBack={() => setView("landing")} onLogin={handleLogin} notify={notify} />}
+      {view === "resident" && <ResidentApp dark={dark} setDark={setDark} notify={notify} notifications={notifications} setNotifications={setNotifications} requests={requests} setRequests={setRequests} onLogout={handleLogout} />}
+      {view === "admin" && <AdminApp dark={dark} setDark={setDark} notify={notify} notifications={notifications} requests={requests} setRequests={setRequests} alerts={alerts} setAlerts={setAlerts} onLogout={handleLogout} />}
+      <Toasts toasts={toasts} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Root />);
+</script>
+</body>
+</html>
